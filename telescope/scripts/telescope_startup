@@ -13,4 +13,9 @@ sleep 0.5 && xwayland-satellite $DISPLAY &
 gravity -- 0 0.0 -0.5 hexagon_launcher &
 black-hole &
 
+palm-launcher -s 0.1 "Hand/Left" "hexagon_launcher" "solar_sailer" &
+palm-launcher -s 0.1 "Hand/Right" "hexagon_launcher" "solar_sailer" &
+palm-launcher -s 0.1 "Controller/Left" "hexagon_launcher" "solar_sailer" &
+palm-launcher -s 0.1 "Controller/Right" "hexagon_launcher" "solar_sailer" &
+
 WAYLAND_DISPLAY=$FLAT_WAYLAND_DISPLAY manifold | simular &
