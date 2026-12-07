@@ -54,7 +54,7 @@ uninstall:
     {{ just }} rootdir="{{ rootdir }}" prefix="{{ prefix }}" org.stardustxr.WaylandService/uninstall
     {{ just }} rootdir="{{ rootdir }}" prefix="{{ prefix }}" org.stardustxr.PalmLauncher/uninstall
 
-build_read_only_deps: vendor
+build_read_only_deps:
     {{ just }} _build_vendored_readonly org.stardustxr.Armillary
     {{ just }} _build_vendored_readonly org.stardustxr.Atmosphere
     {{ just }} _build_vendored_readonly org.stardustxr.BlackHole
@@ -68,37 +68,21 @@ build_read_only_deps: vendor
     {{ just }} _build_vendored_readonly org.stardustxr.WaylandService
     {{ just }} _build_vendored_readonly org.stardustxr.PalmLauncher --no-default-features
 
-_build_vendored_readonly target *args:
-    {{ just }} {{ target }}/build-release '--frozen --offline --config {{ vendor_dir / "config.toml" }}' {{ args }}
+_build_vendored_readonly target *args: (vendor target)
+    {{ just }} {{ target }}/build-release '--frozen --offline --config {{ vendor_dir / target / "config.toml" }}' {{ args }}
 
-# one vendor dir shared by every project, only redone when a Cargo.lock changes
-# so crate mtimes stay put and build scripts don't rerun
-vendor:
+# only redone when the Cargo.lock changes so crate mtimes stay put and build scripts don't rerun
+vendor target:
     #!/usr/bin/env sh
     set -eu
-    cd "{{ justfile_directory() }}"
-    set -- \
-        org.stardustxr.Armillary \
-        org.stardustxr.Atmosphere \
-        org.stardustxr.BlackHole \
-        org.stardustxr.Comet \
-        org.stardustxr.Flatland \
-        org.stardustxr.Gravity \
-        org.stardustxr.NonSpatialInput \
-        org.stardustxr.Protostar \
-        org.stardustxr.SolarSailer \
-        org.stardustxr.Server \
-        org.stardustxr.WaylandService \
-        org.stardustxr.PalmLauncher
-    lock="$(for p; do cat "$p/Cargo.lock"; done | sha256sum)"
-    [ "$lock" = "$(cat "{{ vendor_dir }}/lock.sha256" 2>/dev/null)" ] && exit 0
-    mkdir -p "{{ vendor_dir }}"
-    chmod -R u+w "{{ vendor_dir }}"
-    s=""
-    for p; do s="$s --sync $p/Cargo.toml"; done
-    cargo vendor --manifest-path org.stardustxr.Server/Cargo.toml --versioned-dirs $s "{{ vendor_dir / "crates" }}" > "{{ vendor_dir / "config.toml" }}"
-    echo "$lock" > "{{ vendor_dir / "lock.sha256" }}"
-    chmod -R a-w "{{ vendor_dir / "crates" }}"
+    v="{{ vendor_dir / target }}"
+    lock="$(sha256sum < "{{ target }}/Cargo.lock")"
+    [ "$lock" = "$(cat "$v/lock.sha256" 2>/dev/null)" ] && exit 0
+    mkdir -p "$v"
+    chmod -R u+w "$v"
+    cargo vendor --manifest-path "{{ target }}/Cargo.toml" --versioned-dirs "$v/crates" > "$v/config.toml"
+    echo "$lock" > "$v/lock.sha256"
+    chmod -R a-w "$v/crates"
 
 appdir-telescope: build_read_only_deps
     mkdir -p "{{ telescope_appdir }}"
