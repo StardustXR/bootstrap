@@ -5,6 +5,7 @@ server_env_vars := ''
 prefix := '/usr'
 telescope_appdir := justfile_directory() / "Telescope.AppDir"
 prefix_dir := justfile_directory() / 'prefix' / 'usr'
+vendor_dir := justfile_directory() / 'vendor'
 # signed by the type2-runtime key 570C77ACEA40C0F1B758902CBF96CCA56490F695
 appimage_runtime_version := '20251108'
 appimage_runtime_sha256 := if arch() == "x86_64" { '2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d' } else if arch() == "aarch64" { '00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444' } else { '' }
@@ -53,7 +54,7 @@ uninstall:
     {{ just }} rootdir="{{ rootdir }}" prefix="{{ prefix }}" org.stardustxr.WaylandService/uninstall
     {{ just }} rootdir="{{ rootdir }}" prefix="{{ prefix }}" org.stardustxr.PalmLauncher/uninstall
 
-build_read_only_deps:
+build_read_only_deps: vendor
     {{ just }} _build_vendored_readonly org.stardustxr.Armillary
     {{ just }} _build_vendored_readonly org.stardustxr.Atmosphere
     {{ just }} _build_vendored_readonly org.stardustxr.BlackHole
@@ -68,16 +69,36 @@ build_read_only_deps:
     {{ just }} _build_vendored_readonly org.stardustxr.PalmLauncher --no-default-features
 
 _build_vendored_readonly target *args:
+    {{ just }} {{ target }}/build-release '--frozen --offline --config {{ vendor_dir / "config.toml" }}' {{ args }}
+
+# one vendor dir shared by every project, only redone when a Cargo.lock changes
+# so crate mtimes stay put and build scripts don't rerun
+vendor:
     #!/usr/bin/env sh
-    cd {{ target }}
-    {{ if path_exists(target) == "true" { 'chmod -R +w vendor' } else { '' } }}    
-    {{ just }} vendor
-    {{ if path_exists(target) == "true" { 'chmod -R +w vendor' } else { '' } }}    
-    {{ if path_exists(target) == "true" { 'rm -rf vendor' } else { '' } }}    
-    tar pxf vendor.tar
-    chmod -R -w vendor
-    {{ just }} build-release '--frozen --offline' {{ args }}
-    chmod -R +w vendor
+    set -eu
+    cd "{{ justfile_directory() }}"
+    set -- \
+        org.stardustxr.Armillary \
+        org.stardustxr.Atmosphere \
+        org.stardustxr.BlackHole \
+        org.stardustxr.Comet \
+        org.stardustxr.Flatland \
+        org.stardustxr.Gravity \
+        org.stardustxr.NonSpatialInput \
+        org.stardustxr.Protostar \
+        org.stardustxr.SolarSailer \
+        org.stardustxr.Server \
+        org.stardustxr.WaylandService \
+        org.stardustxr.PalmLauncher
+    lock="$(for p; do cat "$p/Cargo.lock"; done | sha256sum)"
+    [ "$lock" = "$(cat "{{ vendor_dir }}/lock.sha256" 2>/dev/null)" ] && exit 0
+    mkdir -p "{{ vendor_dir }}"
+    chmod -R u+w "{{ vendor_dir }}"
+    s=""
+    for p; do s="$s --sync $p/Cargo.toml"; done
+    cargo vendor --manifest-path org.stardustxr.Server/Cargo.toml --versioned-dirs $s "{{ vendor_dir / "crates" }}" > "{{ vendor_dir / "config.toml" }}"
+    echo "$lock" > "{{ vendor_dir / "lock.sha256" }}"
+    chmod -R a-w "{{ vendor_dir / "crates" }}"
 
 appdir-telescope: build_read_only_deps
     mkdir -p "{{ telescope_appdir }}"
@@ -140,3 +161,7 @@ clean:
     rm -rf org.stardustxr.Server/target
     rm -rf org.stardustxr.WaylandService/target
     rm -rf org.stardustxr.PalmLauncher/target
+
+clean-vendor:
+    chmod -R u+w "{{ vendor_dir }}" 2>/dev/null || true
+    rm -rf "{{ vendor_dir }}"
