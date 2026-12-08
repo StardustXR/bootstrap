@@ -71,5 +71,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            Telescope-${{ matrix.arch }}-${{ matrix.bin_suffix }}.AppImage
+            Telescope-${{ matrix.arch }}${{ matrix.bin_suffix }}.AppImage
 
