@@ -11,7 +11,7 @@ export DISPLAY=$(display-socket-finder x11)
 sleep 0.5 && xwayland-satellite $DISPLAY &
 
 gravity -- 0 0.0 -0.5 hexagon_launcher &
-black-hole &
+# black-hole &
 
 palm-launcher -s 0.1 "Hand/Left" "hexagon_launcher" "solar-sailer" &
 palm-launcher -s 0.1 "Hand/Right" "hexagon_launcher" "solar-sailer" &
